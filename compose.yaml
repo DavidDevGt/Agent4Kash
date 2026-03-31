@@ -1,0 +1,139 @@
+services:
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: finanzas-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - sqlite_data:/data/db
+      - chroma_data:/data/chroma
+    environment:
+      DATABASE_URL: "sqlite+aiosqlite:////data/db/finanzas.db"
+      DATABASE_PRAGMAS: "journal_mode=WAL;synchronous=NORMAL;cache_size=-65536;mmap_size=268435456;temp_store=MEMORY;foreign_keys=ON;busy_timeout=5000"
+      CHROMA_HOST: "chromadb"
+      CHROMA_PORT: "8001"
+      CHROMA_COLLECTION: "transacciones"
+      OLLAMA_BASE_URL: "http://kuraiorg:11434"
+      OLLAMA_EMBED_MODEL: "nomic-embed-text"
+      OLLAMA_LLM_MODEL: "qwen2.5:7b-instruct"
+      REDIS_URL: "redis://redis:6379/0"
+      ENV: "production"
+      LOG_LEVEL: "info"
+    depends_on:
+      redis:
+        condition: service_healthy
+      chromadb:
+        condition: service_healthy
+    extra_hosts:
+      - "kuraiorg:192.168.1.13"
+    networks:
+      - finanzas-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  worker:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: finanzas-worker
+    restart: unless-stopped
+    command: ["python", "-m", "arq", "app.worker.WorkerSettings"]
+    volumes:
+      - sqlite_data:/data/db
+      - chroma_data:/data/chroma
+    environment:
+      DATABASE_URL: "sqlite+aiosqlite:////data/db/finanzas.db"
+      DATABASE_PRAGMAS: "journal_mode=WAL;synchronous=NORMAL;cache_size=-65536;mmap_size=268435456;temp_store=MEMORY;foreign_keys=ON;busy_timeout=5000"
+      CHROMA_HOST: "chromadb"
+      CHROMA_PORT: "8001"
+      CHROMA_COLLECTION: "transacciones"
+      OLLAMA_BASE_URL: "http://kuraiorg:11434"
+      OLLAMA_EMBED_MODEL: "nomic-embed-text"
+      OLLAMA_LLM_MODEL: "qwen2.5:7b-instruct"
+      REDIS_URL: "redis://redis:6379/0"
+      LOG_LEVEL: "info"
+    depends_on:
+      redis:
+        condition: service_healthy
+      chromadb:
+        condition: service_healthy
+    extra_hosts:
+      - "kuraiorg:192.168.1.13"
+    networks:
+      - finanzas-net
+
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: finanzas-chroma
+    restart: unless-stopped
+    expose:
+      - "8001"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      CHROMA_SERVER_HTTP_PORT: "8001"
+      IS_PERSISTENT: "TRUE"
+      ANONYMIZED_TELEMETRY: "FALSE"
+      ALLOW_RESET: "FALSE"
+    networks:
+      - finanzas-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/api/v1/heartbeat"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: finanzas-redis
+    restart: unless-stopped
+    expose:
+      - "6379"
+    command: >
+      redis-server
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --save ""
+      --appendonly no
+    networks:
+      - finanzas-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  sqlite_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/rou/Projects/IE-Agent-Local/data/db
+
+  chroma_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/rou/Projects/IE-Agent-Local/data/chroma
+
+  redis_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/rou/Projects/IE-Agent-Local/data/redis
+
+networks:
+  finanzas-net:
+    driver: bridge
+    name: finanzas-net

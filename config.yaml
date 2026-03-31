@@ -1,0 +1,168 @@
+# =============================================================================
+# IE-Agent-Local Configuration
+# =============================================================================
+# Main configuration file for the application.
+# Environment variables override values in this file.
+# =============================================================================
+
+app:
+  # Application metadata
+  name: "IE-Agent-Local"
+  version: "0.1.0"
+  description: "Personal finance agent that lives in your homelab"
+  
+  # Environment: development, test, production
+  env: "development"
+  
+  # Log level: debug, info, warning, error, critical
+  log_level: "info"
+
+# Database configuration
+database:
+  # SQLite URL (for local development)
+  url: "sqlite+aiosqlite:////data/db/finanzas.db"
+  
+  # SQLite pragmas (performance tuning)
+  pragmas: >
+    journal_mode=WAL;
+    synchronous=NORMAL;
+    cache_size=-65536;
+    mmap_size=268435456;
+    temp_store=MEMORY;
+    foreign_keys=ON;
+    busy_timeout=5000
+  
+  # PostgreSQL settings (for production)
+  postgres:
+    host: "localhost"
+    port: 5432
+    user: "ie_agent"
+    password: ""  # Set via environment variable
+    database: "ie_agent"
+    pool_size: 10
+    max_overflow: 20
+
+# Vector storage (ChromaDB)
+vector:
+  # ChromaDB settings
+  chromadb:
+    host: "localhost"
+    port: 8001
+    collection_name: "transacciones"
+    is_persistent: true
+    telemetry_enabled: false
+
+# AI/ML configuration
+ai:
+  # Ollama settings
+  ollama:
+    # Ollama server URL
+    base_url: "http://localhost:11434"
+    
+    # Connection timeout (seconds)
+    timeout: 120
+    
+    # Models configuration
+    models:
+      # Embedding model (used for vector search)
+      # Options: nomic-embed-text, mxbai-embed-large, bge-small-en-v1.5
+      embedding:
+        name: "nomic-embed-text"
+        
+      # LLM model (used for chat, classification, summarization)
+      # Options: qwen2.5:7b, llama3.2:3b, phi3:3.8b, mistral:7b
+      llm:
+        name: "qwen2.5:7b-instruct"
+        temperature: 0.7
+        max_tokens: 2048
+
+# Cache and queue (Redis)
+cache:
+  # Redis settings
+  redis:
+    # Redis URL
+    url: "redis://localhost:6379/0"
+    
+    # Connection settings
+    max_connections: 50
+    socket_timeout: 5
+    socket_connect_timeout: 5
+    
+    # Memory limits
+    max_memory: "512mb"
+    max_memory_policy: "allkeys-lru"
+
+# Workers (ARQ) configuration
+workers:
+  # Worker pool settings
+  pool_size: 10
+  max_jobs: 100
+  job_timeout: 300
+  keep_result: 3600
+  retry_jobs: true
+  
+  # Task-specific timeouts (seconds)
+  timeouts:
+    generar_embedding: 60
+    clasificar_categoria: 120
+    verificar_presupuesto: 30
+    generar_resumen_mensual: 180
+
+# API server configuration
+server:
+  # Server host and port
+  host: "0.0.0.0"
+  port: 8000
+  
+  # Worker count
+  workers: 2
+  
+  # CORS settings
+  cors:
+    allow_origins: ["*"]
+    allow_credentials: true
+    allow_methods: ["*"]
+    allow_headers: ["*"]
+  
+  # Rate limiting
+  rate_limit:
+    enabled: false
+    requests_per_minute: 60
+
+# API endpoints configuration
+endpoints:
+  # Health check endpoints
+  health:
+    enabled: true
+    path: "/health"
+    ready_path: "/ready"
+  
+  # Transaction endpoints
+  transactions:
+    prefix: "/transacciones"
+    max_results: 200
+    default_limit: 100
+  
+  # Account endpoints
+  accounts:
+    prefix: "/cuentas"
+  
+  # Budget endpoints
+  budgets:
+    prefix: "/presupuestos"
+  
+  # Chat endpoint
+  chat:
+    prefix: "/chat"
+    max_message_length: 2000
+    include_context_by_default: true
+    max_transactions_context: 8
+
+# Feature flags
+features:
+  # Enable/disable specific features
+  chat_with_context: true
+  auto_classify_transactions: true
+  auto_generate_embeddings: true
+  budget_alerts: true
+  monthly_summary: true
